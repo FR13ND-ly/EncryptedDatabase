@@ -28,9 +28,13 @@ COMMIT;
 
 
 @contextmanager
-def open_database(vault: Path) -> Iterator[sqlite3.Connection]:
+def open_database(
+    vault: Path, *, create: bool = False
+) -> Iterator[sqlite3.Connection]:
     """Open the vault database with foreign keys enabled."""
-    with closing(sqlite3.connect(vault / "vault.sqlite3")) as connection:
+    database = (vault / "vault.sqlite3").absolute().as_uri()
+    mode = "rwc" if create else "rw"
+    with closing(sqlite3.connect(f"{database}?mode={mode}", uri=True)) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
         yield connection
 
@@ -40,5 +44,5 @@ def initialize_vault(vault: Path) -> None:
     (vault / "files").mkdir(parents=True, exist_ok=True)
     (vault / "keys").mkdir(exist_ok=True)
 
-    with open_database(vault) as connection:
+    with open_database(vault, create=True) as connection:
         connection.executescript(SCHEMA)
