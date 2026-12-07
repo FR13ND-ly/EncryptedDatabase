@@ -9,23 +9,19 @@ from pathlib import Path
 from .storage import initialize_vault
 
 
-def init_vault(vault: Path) -> None:
+def init_vault(args: argparse.Namespace) -> None:
     """Initialize a vault from the command line."""
-    initialize_vault(vault)
-    print(f"Vault ready: {vault}")
+    initialize_vault(args.vault)
+    print(f"Vault ready: {args.vault}")
 
 
-def keygen(vault: Path) -> None:
+def keygen(args: argparse.Namespace) -> None:
     """Prompt for a password and generate a key pair."""
+    vault = args.vault
     if not (vault / "vault.sqlite3").is_file() or not (vault / "keys").is_dir():
         raise FileNotFoundError("Run init first to create the vault.")
 
-    try:
-        from .keys import generate_key_pair
-    except ImportError as error:
-        raise RuntimeError(
-            "Install the dependencies with python -m pip install -r requirements.txt."
-        ) from error
+    from .keys import generate_key_pair
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", GetPassWarning)
@@ -39,6 +35,14 @@ def keygen(vault: Path) -> None:
     print(f"Key pair created: {key_id}")
 
 
+def upload_file(args: argparse.Namespace) -> None:
+    """Encrypt and register a file from the command line."""
+    from .files import add_file
+
+    file_id = add_file(args.vault, args.source.expanduser(), args.key_id)
+    print(f"File added: {file_id}")
+
+
 def main() -> None:
     """Run the selected command."""
     parser = argparse.ArgumentParser(prog="python -m encrypteddb")
@@ -50,13 +54,23 @@ def main() -> None:
     keys = commands.add_parser("keygen", help="Generate an ML-KEM-768 key pair.")
     keys.add_argument("--vault", required=True, type=Path, help="Vault directory.")
     keys.set_defaults(run=keygen, action="generate key pair")
+
+    add = commands.add_parser("add", help="Encrypt a file and add it to the vault.")
+    add.add_argument("--vault", required=True, type=Path, help="Vault directory.")
+    add.add_argument("--key-id", required=True, help="ID of the vault's public key.")
+    add.add_argument("source", type=Path, help="File to encrypt.")
+    add.set_defaults(run=upload_file, action="add file")
     args = parser.parse_args()
 
     try:
-        vault = args.vault.expanduser().absolute()
-        args.run(vault)
+        args.vault = args.vault.expanduser().absolute()
+        args.run(args)
     except (EOFError, GetPassWarning):
         parser.exit(1, "A terminal is required to enter the key password.\n")
+    except ImportError:
+        parser.exit(
+            1, "Install the dependencies with python -m pip install -r requirements.txt.\n"
+        )
     except (OSError, sqlite3.Error, RuntimeError, ValueError) as error:
         parser.exit(1, f"Could not {args.action}: {error}\n")
 
