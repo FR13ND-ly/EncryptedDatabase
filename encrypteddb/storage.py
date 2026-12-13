@@ -1,4 +1,9 @@
-"""Create the vault layout and open its SQLite database."""
+"""Create the vault layout and open its SQLite database.
+
+This module defines the SQLite schema for storing cryptographic key
+metadata and encrypted file entries, along with helpers for vault
+initialization and database connections.
+"""
 
 import sqlite3
 from collections.abc import Iterator
@@ -31,16 +36,41 @@ COMMIT;
 def open_database(
     vault: Path, *, create: bool = False
 ) -> Iterator[sqlite3.Connection]:
-    """Open the vault database with foreign keys enabled."""
+    """Open the vault SQLite database with foreign keys enabled.
+
+    Args:
+        vault: Path to the vault directory containing ``vault.sqlite3``.
+        create: Whether to create the database file if it does not
+            exist yet.
+
+    Yields:
+        An open ``sqlite3.Connection`` with ``PRAGMA foreign_keys = ON``
+        applied.
+
+    Raises:
+        sqlite3.OperationalError: If the database cannot be opened.
+    """
     database = (vault / "vault.sqlite3").absolute().as_uri()
     mode = "rwc" if create else "rw"
-    with closing(sqlite3.connect(f"{database}?mode={mode}", uri=True)) as connection:
+    uri = f"{database}?mode={mode}"
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
         yield connection
 
 
 def initialize_vault(vault: Path) -> None:
-    """Create the vault without overwriting existing files or metadata."""
+    """Create the vault layout without overwriting existing data.
+
+    Creates the ``files`` and ``keys`` directories together with the
+    SQLite database schema if they do not already exist.
+
+    Args:
+        vault: Path to the target vault directory.
+
+    Raises:
+        OSError: If the vault directories cannot be created.
+        sqlite3.Error: If the schema cannot be initialized.
+    """
     (vault / "files").mkdir(parents=True, exist_ok=True)
     (vault / "keys").mkdir(exist_ok=True)
 
