@@ -1,0 +1,91 @@
+<section class="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+  <h2 class="mb-4 text-base font-semibold text-white">Encrypted Files</h2>
+
+  <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+    <select
+      [(ngModel)]="uploadKeyId"
+      class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+    >
+      <option value="">Select ML-KEM key</option>
+      @for (key of keys(); track key.id) {
+        <option [value]="key.id">{{ key.id.slice(0, 12) }}... ({{ key.algorithm }})</option>
+      }
+    </select>
+
+    <input
+      #fileInput
+      type="file"
+      (change)="onFilePicked($event)"
+      class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-300 file:mr-3 file:rounded file:border-0 file:bg-slate-800 file:px-2.5 file:py-1 file:text-xs file:text-slate-200 hover:file:bg-slate-700"
+    />
+
+    <button
+      type="button"
+      [disabled]="busy()"
+      (click)="upload(fileInput)"
+      class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+    >
+      Encrypt
+    </button>
+  </div>
+
+  @if (error()) {
+    <p class="mt-3 text-xs text-rose-400">{{ error() }}</p>
+  }
+  @if (message()) {
+    <p class="mt-3 text-xs text-emerald-400">{{ message() }}</p>
+  }
+
+  <div class="mt-5 divide-y divide-slate-800 rounded-lg border border-slate-800">
+    @for (item of files(); track item.id) {
+      <div class="p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium text-white">{{ item.original_name }}</p>
+            <p class="font-mono text-[11px] text-slate-400">
+              {{ item.algorithm }} · key {{ item.key_id.slice(0, 12) }}...
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="startDecrypt(item.id)"
+              class="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-200 hover:border-emerald-500 hover:text-emerald-400"
+            >
+              Decrypt
+            </button>
+            <button
+              type="button"
+              [disabled]="busy()"
+              (click)="remove(item.id)"
+              class="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-rose-400 hover:border-rose-500"
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+
+        @if (decryptingId() === item.id) {
+          <form (ngSubmit)="confirmDecrypt(item)" class="mt-3 flex gap-2">
+            <input
+              type="password"
+              name="decryptPassword"
+              [(ngModel)]="decryptPassword"
+              placeholder="Private key password"
+              class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              [disabled]="busy()"
+              class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              Download
+            </button>
+          </form>
+        }
+      </div>
+    } @empty {
+      <p class="p-4 text-xs text-slate-500">No encrypted files stored yet.</p>
+    }
+  </div>
+</section>
