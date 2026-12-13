@@ -419,3 +419,36 @@ def delete_file(vault: Path, file_id: str) -> None:
             "Vault record removed. "
             f"Retry delete to remove {staged.name}: {error}"
         ) from error
+
+
+def list_files(vault: Path) -> list[dict[str, str]]:
+    """List encrypted file records stored in the vault.
+
+    Args:
+        vault: Path to the initialized vault directory.
+
+    Returns:
+        List of dictionaries containing ``id``, ``original_name``,
+        ``algorithm``, and ``key_id`` for each stored file.
+
+    Raises:
+        FileNotFoundError: If the vault has not been initialized.
+        sqlite3.Error: If querying the database fails.
+    """
+    _require_vault(vault)
+
+    with open_database(vault) as connection:
+        rows = connection.execute(
+            "SELECT id, original_name, algorithm, key_id "
+            "FROM files ORDER BY rowid"
+        ).fetchall()
+
+    return [
+        {
+            "id": file_id,
+            "original_name": original_name,
+            "algorithm": algorithm,
+            "key_id": key_id,
+        }
+        for file_id, original_name, algorithm, key_id in rows
+    ]

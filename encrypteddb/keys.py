@@ -87,3 +87,33 @@ def generate_key_pair(vault: Path, password: bytes) -> str:
         cleanup.pop_all()
 
     return key_id
+
+
+def list_keys(vault: Path) -> list[dict[str, str]]:
+    """List key pairs registered in the vault.
+
+    Args:
+        vault: Path to the initialized vault directory.
+
+    Returns:
+        List of dictionaries containing ``id`` and ``algorithm`` for
+        each stored key pair.
+
+    Raises:
+        FileNotFoundError: If the vault has not been initialized.
+        sqlite3.Error: If querying the database fails.
+    """
+    has_db = (vault / "vault.sqlite3").is_file()
+    has_keys = (vault / "keys").is_dir()
+    if not has_db or not has_keys:
+        raise FileNotFoundError("Run init first to create the vault.")
+
+    with open_database(vault) as connection:
+        rows = connection.execute(
+            "SELECT id, algorithm FROM keys ORDER BY rowid"
+        ).fetchall()
+
+    return [
+        {"id": key_id, "algorithm": algorithm}
+        for key_id, algorithm in rows
+    ]
