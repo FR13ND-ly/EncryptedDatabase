@@ -114,6 +114,41 @@ def remove_file(args: argparse.Namespace) -> None:
     print(f"File deleted: {args.file_id}")
 
 
+def show_keys(args: argparse.Namespace) -> None:
+    """Print all key pairs registered in the vault.
+
+    Args:
+        args: Parsed command-line arguments containing ``vault``.
+    """
+    from .keys import list_keys
+
+    keys = list_keys(args.vault)
+    if not keys:
+        print("No keys found.")
+        return
+    for key in keys:
+        print(f"{key['id']}  {key['algorithm']}")
+
+
+def show_files(args: argparse.Namespace) -> None:
+    """Print all encrypted file records stored in the vault.
+
+    Args:
+        args: Parsed command-line arguments containing ``vault``.
+    """
+    from .files import list_files
+
+    files = list_files(args.vault)
+    if not files:
+        print("No files found.")
+        return
+    for item in files:
+        print(
+            f"{item['id']}  {item['original_name']}  "
+            f"{item['algorithm']}  {item['key_id']}"
+        )
+
+
 def main() -> None:
     """Parse CLI arguments, configure logging, and run the command.
 
@@ -175,6 +210,22 @@ def main() -> None:
     )
     delete.add_argument("file_id", help="ID of the encrypted file.")
     delete.set_defaults(run=remove_file, action="delete file")
+
+    keys_list = commands.add_parser(
+        "list-keys", help="List key pairs in the vault."
+    )
+    keys_list.add_argument(
+        "--vault", required=True, type=Path, help="Vault directory."
+    )
+    keys_list.set_defaults(run=show_keys, action="list keys")
+
+    files_list = commands.add_parser(
+        "list-files", help="List encrypted files in the vault."
+    )
+    files_list.add_argument(
+        "--vault", required=True, type=Path, help="Vault directory."
+    )
+    files_list.set_defaults(run=show_files, action="list files")
     args = parser.parse_args()
 
     logging.basicConfig(

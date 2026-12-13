@@ -9,8 +9,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from encrypteddb.__main__ import main
-from encrypteddb.files import add_file, delete_file, read_file
-from encrypteddb.keys import generate_key_pair
+from encrypteddb.files import add_file, delete_file, list_files, read_file
+from encrypteddb.keys import generate_key_pair, list_keys
 from encrypteddb.storage import initialize_vault, open_database
 
 
@@ -202,6 +202,30 @@ class VaultTests(unittest.TestCase):
 
         self.assertEqual(list((self.vault / "files").iterdir()), [])
 
+    def test_list_keys_and_files(self) -> None:
+        """Verify listing keys and files before and after mutations."""
+        keys = list_keys(self.vault)
+        self.assertEqual(
+            keys, [{"id": self.key_id, "algorithm": "ML-KEM-768"}]
+        )
+        self.assertEqual(list_files(self.vault), [])
+
+        file_id = self.add()
+        self.assertEqual(
+            list_files(self.vault),
+            [
+                {
+                    "id": file_id,
+                    "original_name": "source.bin",
+                    "algorithm": "ML-KEM-768+AES-256-GCM",
+                    "key_id": self.key_id,
+                }
+            ],
+        )
+
+        delete_file(self.vault, file_id)
+        self.assertEqual(list_files(self.vault), [])
+
 
 class CliTests(unittest.TestCase):
     """Test suite covering CLI logging and error exit handling."""
@@ -265,3 +289,45 @@ class CliTests(unittest.TestCase):
 
         self.assertEqual(error.exception.code, 130)
         self.assertIn("Command cancelled.", logs.output[0])
+
+    def test_list_commands_output(self) -> None:
+        """Verify CLI output for list-keys and list-files."""
+        vault = self.scratch / "vault"
+        initialize_vault(vault)
+
+        with (
+            patch(
+                "sys.argv",
+                ["encrypteddb", "list-keys", "--vault", str(vault)],
+            ),
+            redirect_stdout(StringIO()) as output,
+        ):
+            main()
+        self.assertIn("No keys found.", output.getvalue())
+
+        key_id = generate_key_pair(vault, b"secret")
+        source = self.scratch / "note.txt"
+        source.write_bytes(b"hello")
+        file_id = add_file(vault, source, key_id)
+
+        with (
+            patch(
+                "sys.argv",
+                ["encrypteddb", "list-keys", "--vault", str(vault)],
+            ),
+            redirect_stdout(StringIO()) as output,
+        ):
+            main()
+        self.assertIn(key_id, output.getvalue())
+
+        with (
+            patch(
+                "sys.argv",
+                ["encrypteddb", "list-files", "--vault", str(vault)],
+            ),
+            redirect_stdout(StringIO()) as output,
+        ):
+            main()
+        text = output.getvalue()
+        self.assertIn(file_id, text)
+        self.assertIn("note.txt", text)
